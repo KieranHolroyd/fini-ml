@@ -81,7 +81,7 @@ class PartitionedCsvWriter:
                     assert state.writer is not None
                     remaining_in_file = self._max_rows_per_file - state.rows_in_current_file
                     batch = partition_rows[row_index : row_index + remaining_in_file]
-                    state.writer.writerows({column: row.get(column, "") for column in item} for item in batch)
+                    state.writer.writerows({column: item.get(column, "") for column in CSV_COLUMNS} for item in batch)
                     state.rows_in_current_file += len(batch)
                     row_index += len(batch)
 

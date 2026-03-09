@@ -98,10 +98,10 @@ class CheckpointStore:
             """,
             (key, error, datetime.now(timezone.utc).isoformat()),
         )
-            if commit:
-                self._connection.commit()
+        if commit:
+            self._connection.commit()
 
-            def commit(self) -> None:
+    def commit(self) -> None:
         self._connection.commit()
 
     def close(self) -> None:

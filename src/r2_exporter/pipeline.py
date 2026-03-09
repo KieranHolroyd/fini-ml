@@ -51,6 +51,7 @@ class ExportPipeline:
         last_committed_key = checkpoint.last_key
         stopped_by_runtime_limit = False
         last_checkpoint_time = time.monotonic()
+        self._last_checkpoint_time = last_checkpoint_time
 
         LOGGER.info("starting export bucket=%s prefix=%s resume_from=%s", self._config.bucket, self._config.prefix, checkpoint.last_key)
 
@@ -77,7 +78,9 @@ class ExportPipeline:
                             next_commit_sequence=next_commit_sequence,
                             last_committed_key=last_committed_key,
                             stats=stats,
+                            last_checkpoint_time=last_checkpoint_time,
                         )
+                        last_checkpoint_time = self._last_checkpoint_time
 
                 while future_map:
                     next_commit_sequence, last_committed_key = self._drain_futures(
@@ -90,7 +93,8 @@ class ExportPipeline:
                     )
                     last_checkpoint_time = self._last_checkpoint_time
 
-            self._persist_checkpoint(next_commit_sequence - 1, last_committed_key, stats)
+            if stats.objects_finalized > 0:
+                self._persist_checkpoint(next_commit_sequence - 1, last_committed_key, stats)
         finally:
             self._writer.flush()
             self._writer.close()
