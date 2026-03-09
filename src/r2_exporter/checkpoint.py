@@ -62,7 +62,7 @@ class CheckpointStore:
             bytes_processed=int(row[4]),
         )
 
-    def save(self, state: CheckpointState) -> None:
+    def save(self, state: CheckpointState, *, commit: bool = True) -> None:
         self._connection.execute(
             """
             INSERT INTO checkpoint (id, last_sequence, last_key, objects_finalized, rows_written, bytes_processed, updated_at)
@@ -84,9 +84,10 @@ class CheckpointStore:
                 datetime.now(timezone.utc).isoformat(),
             ),
         )
-        self._connection.commit()
+        if commit:
+            self._connection.commit()
 
-    def record_failure(self, key: str, error: str) -> None:
+    def record_failure(self, key: str, error: str, *, commit: bool = True) -> None:
         self._connection.execute(
             """
             INSERT INTO failed_objects (key, error, failed_at)
@@ -97,6 +98,10 @@ class CheckpointStore:
             """,
             (key, error, datetime.now(timezone.utc).isoformat()),
         )
+            if commit:
+                self._connection.commit()
+
+            def commit(self) -> None:
         self._connection.commit()
 
     def close(self) -> None:

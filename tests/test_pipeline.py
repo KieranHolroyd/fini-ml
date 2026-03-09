@@ -76,6 +76,7 @@ def test_pipeline_exports_rows_and_updates_checkpoint(tmp_path: Path) -> None:
         prefix="logs/",
         max_workers=2,
         max_inflight=2,
+        checkpoint_every_objects=100,
     )
 
     pipeline = ExportPipeline(
@@ -90,6 +91,13 @@ def test_pipeline_exports_rows_and_updates_checkpoint(tmp_path: Path) -> None:
     assert stats.successful_objects == 2
     assert stats.failed_objects == 0
     assert stats.rows_written == 2
+
+    checkpoint = CheckpointStore(config.checkpoint_db)
+    state = checkpoint.load()
+    checkpoint.close()
+
+    assert state.objects_finalized == 2
+    assert state.rows_written == 2
 
 
 def test_pipeline_stops_scheduling_when_runtime_limit_is_reached(tmp_path: Path) -> None:
@@ -120,6 +128,7 @@ def test_pipeline_stops_scheduling_when_runtime_limit_is_reached(tmp_path: Path)
         prefix="logs/",
         max_workers=1,
         max_inflight=1,
+        checkpoint_every_objects=100,
         max_runtime_seconds=1,
     )
 

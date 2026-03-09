@@ -28,7 +28,11 @@ class ExportPipeline:
         self._config = config
         self._client = client or R2Client(config)
         self._checkpoint_store = checkpoint_store or CheckpointStore(config.checkpoint_db)
-        self._writer = writer or PartitionedCsvWriter(config.output_dir, max_rows_per_file=config.max_rows_per_file)
+        self._writer = writer or PartitionedCsvWriter(
+            config.output_dir,
+            max_rows_per_file=config.max_rows_per_file,
+            gzip_compresslevel=config.gzip_compresslevel,
+        )
 
     def run(self) -> ExportStats:
         self._config.output_dir.mkdir(parents=True, exist_ok=True)
@@ -46,6 +50,7 @@ class ExportPipeline:
         next_commit_sequence = checkpoint.last_sequence + 1
         last_committed_key = checkpoint.last_key
         stopped_by_runtime_limit = False
+        last_checkpoint_time = time.monotonic()
 
         LOGGER.info("starting export bucket=%s prefix=%s resume_from=%s", self._config.bucket, self._config.prefix, checkpoint.last_key)
 
@@ -81,9 +86,15 @@ class ExportPipeline:
                         next_commit_sequence=next_commit_sequence,
                         last_committed_key=last_committed_key,
                         stats=stats,
+                        last_checkpoint_time=last_checkpoint_time,
                     )
+                    last_checkpoint_time = self._last_checkpoint_time
+
+            self._persist_checkpoint(next_commit_sequence - 1, last_committed_key, stats)
         finally:
+            self._writer.flush()
             self._writer.close()
+            self._checkpoint_store.commit()
             self._checkpoint_store.close()
 
         LOGGER.info(
@@ -110,6 +121,7 @@ class ExportPipeline:
         next_commit_sequence: int,
         last_committed_key: str | None,
         stats: ExportStats,
+        last_checkpoint_time: float,
     ) -> tuple[int, str | None]:
         done, _ = wait(list(future_map.keys()), return_when=FIRST_COMPLETED)
         for future in done:
@@ -131,7 +143,7 @@ class ExportPipeline:
             result = completed.pop(next_commit_sequence)
             if result.failed:
                 stats.failed_objects += 1
-                self._checkpoint_store.record_failure(result.key, result.error or "unknown error")
+                self._checkpoint_store.record_failure(result.key, result.error or "unknown error", commit=False)
             else:
                 stats.successful_objects += 1
                 stats.rows_written += result.rows_written
@@ -139,15 +151,9 @@ class ExportPipeline:
 
             stats.objects_finalized += 1
             last_committed_key = result.key
-            self._checkpoint_store.save(
-                CheckpointState(
-                    last_sequence=next_commit_sequence,
-                    last_key=last_committed_key,
-                    objects_finalized=stats.objects_finalized,
-                    rows_written=stats.rows_written,
-                    bytes_processed=stats.bytes_processed,
-                )
-            )
+            if self._should_persist_checkpoint(stats.objects_finalized, last_checkpoint_time):
+                self._persist_checkpoint(next_commit_sequence, last_committed_key, stats)
+                last_checkpoint_time = self._last_checkpoint_time
             next_commit_sequence += 1
 
             if stats.objects_finalized % 1000 == 0:
@@ -160,7 +166,30 @@ class ExportPipeline:
                     stats.bytes_processed,
                 )
 
+        self._last_checkpoint_time = last_checkpoint_time
         return next_commit_sequence, last_committed_key
+
+    def _should_persist_checkpoint(self, objects_finalized: int, last_checkpoint_time: float) -> bool:
+        if objects_finalized <= 0:
+            return False
+        if objects_finalized % self._config.checkpoint_every_objects == 0:
+            return True
+        return (time.monotonic() - last_checkpoint_time) >= self._config.checkpoint_every_seconds
+
+    def _persist_checkpoint(self, last_sequence: int, last_key: str | None, stats: ExportStats) -> None:
+        self._writer.flush()
+        self._checkpoint_store.save(
+            CheckpointState(
+                last_sequence=last_sequence,
+                last_key=last_key,
+                objects_finalized=stats.objects_finalized,
+                rows_written=stats.rows_written,
+                bytes_processed=stats.bytes_processed,
+            ),
+            commit=False,
+        )
+        self._checkpoint_store.commit()
+        self._last_checkpoint_time = time.monotonic()
 
     def _process_object(self, object_info: ObjectInfo) -> ExportResult:
         document = json.loads(self._client.download_text(object_info.key))

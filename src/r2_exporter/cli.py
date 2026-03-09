@@ -132,9 +132,12 @@ def _build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument("--max-workers", type=int)
     export_parser.add_argument("--max-inflight", type=int)
     export_parser.add_argument("--max-rows-per-file", type=int)
+    export_parser.add_argument("--gzip-compresslevel", type=int)
     export_parser.add_argument("--connect-timeout-seconds", type=int)
     export_parser.add_argument("--read-timeout-seconds", type=int)
     export_parser.add_argument("--retry-attempts", type=int)
+    export_parser.add_argument("--checkpoint-every-objects", type=int)
+    export_parser.add_argument("--checkpoint-every-seconds", type=int)
     export_parser.add_argument("--max-runtime-seconds", type=int)
     export_parser.add_argument("--no-resume", action="store_true")
     export_parser.add_argument("--log-level")
@@ -184,9 +187,12 @@ def _build_config(args: argparse.Namespace) -> AppConfig:
         max_workers=_optional_int(args, "max_workers", "R2_MAX_WORKERS", 16) or 16,
         max_inflight=_optional_int(args, "max_inflight", "R2_MAX_INFLIGHT", 64) or 64,
         max_rows_per_file=_optional_int(args, "max_rows_per_file", "R2_MAX_ROWS_PER_FILE", 250000) or 250000,
+        gzip_compresslevel=_optional_int(args, "gzip_compresslevel", "R2_GZIP_COMPRESSLEVEL", 1) or 1,
         connect_timeout_seconds=_optional_int(args, "connect_timeout_seconds", "R2_CONNECT_TIMEOUT_SECONDS", 10) or 10,
         read_timeout_seconds=_optional_int(args, "read_timeout_seconds", "R2_READ_TIMEOUT_SECONDS", 60) or 60,
         retry_attempts=_optional_int(args, "retry_attempts", "R2_RETRY_ATTEMPTS", 5) or 5,
+        checkpoint_every_objects=_optional_int(args, "checkpoint_every_objects", "R2_CHECKPOINT_EVERY_OBJECTS", 500) or 500,
+        checkpoint_every_seconds=_optional_int(args, "checkpoint_every_seconds", "R2_CHECKPOINT_EVERY_SECONDS", 5) or 5,
         max_runtime_seconds=_optional_int(args, "max_runtime_seconds", "R2_MAX_RUNTIME_SECONDS"),
         resume=_resolve_resume(args),
         log_level=_resolve_log_level(args),

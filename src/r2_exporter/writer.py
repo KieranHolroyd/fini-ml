@@ -28,9 +28,10 @@ class _PartitionState:
 
 
 class PartitionedCsvWriter:
-    def __init__(self, output_dir: Path, max_rows_per_file: int = 250000) -> None:
+    def __init__(self, output_dir: Path, max_rows_per_file: int = 250000, gzip_compresslevel: int = 1) -> None:
         self._output_dir = output_dir
         self._max_rows_per_file = max_rows_per_file
+        self._gzip_compresslevel = gzip_compresslevel
         self._partitions: dict[str, _PartitionState] = {}
         self._partitions_lock = threading.Lock()
 
@@ -54,7 +55,7 @@ class PartitionedCsvWriter:
         state.rows_in_current_file = 0
         partition_dir.mkdir(parents=True, exist_ok=True)
         file_path = partition_dir / f"part-{state.file_index:05d}.csv.gz"
-        handle = gzip.open(file_path, mode="at", encoding="utf-8", newline="")
+        handle = gzip.open(file_path, mode="at", encoding="utf-8", newline="", compresslevel=self._gzip_compresslevel)
         writer = csv.DictWriter(handle, fieldnames=CSV_COLUMNS)
         writer.writeheader()
         state.handle = handle
@@ -72,20 +73,23 @@ class PartitionedCsvWriter:
             state = self._get_partition_state(server_id)
             partition_dir = self._partition_dir(server_id)
             with state.lock:
-                if state.handle is None or state.rows_in_current_file >= self._max_rows_per_file:
-                    self._open_next_file(state, partition_dir)
-
-                assert state.writer is not None
-                for row in partition_rows:
-                    if state.rows_in_current_file >= self._max_rows_per_file:
+                row_index = 0
+                while row_index < len(partition_rows):
+                    if state.handle is None or state.rows_in_current_file >= self._max_rows_per_file:
                         self._open_next_file(state, partition_dir)
-                        assert state.writer is not None
 
-                    state.writer.writerow({column: row.get(column, "") for column in CSV_COLUMNS})
-                    state.rows_in_current_file += 1
+                    assert state.writer is not None
+                    remaining_in_file = self._max_rows_per_file - state.rows_in_current_file
+                    batch = partition_rows[row_index : row_index + remaining_in_file]
+                    state.writer.writerows({column: row.get(column, "") for column in item} for item in batch)
+                    state.rows_in_current_file += len(batch)
+                    row_index += len(batch)
 
-                assert state.handle is not None
-                state.handle.flush()
+    def flush(self) -> None:
+        for state in self._partitions.values():
+            with state.lock:
+                if state.handle is not None:
+                    state.handle.flush()
 
     def close(self) -> None:
         for state in self._partitions.values():

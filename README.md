@@ -51,6 +51,8 @@ CLI flags still work and override `.env` values when needed. You can also point 
 
 For a short bounded run, set `R2_MAX_RUNTIME_SECONDS=10` in `.env` or pass `--max-runtime-seconds 10`. The exporter stops scheduling new objects once the deadline is reached, then finishes any in-flight downloads and writes before exiting cleanly with an updated checkpoint.
 
+For higher throughput on large small-file exports, the defaults now favor speed: gzip compression runs at level `1`, and checkpoint writes are batched instead of committing on every object. You can tune these with `R2_GZIP_COMPRESSLEVEL`, `R2_CHECKPOINT_EVERY_OBJECTS`, and `R2_CHECKPOINT_EVERY_SECONDS`.
+
 ## Build Training Data
 
 After export, training data can be coalesced from partitioned gzip CSV files under paths like `/mnt/data2/fini-data/export/serverId=312/part-00001.csv.gz`.
