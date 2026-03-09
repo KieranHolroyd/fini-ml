@@ -47,6 +47,10 @@ class PartitionedCsvWriter:
                 self._partitions[key] = state
             return state
 
+    def _snapshot_partition_states(self) -> list[_PartitionState]:
+        with self._partitions_lock:
+            return list(self._partitions.values())
+
     def _open_next_file(self, state: _PartitionState, partition_dir: Path) -> None:
         if state.handle is not None:
             state.handle.close()
@@ -86,13 +90,13 @@ class PartitionedCsvWriter:
                     row_index += len(batch)
 
     def flush(self) -> None:
-        for state in self._partitions.values():
+        for state in self._snapshot_partition_states():
             with state.lock:
                 if state.handle is not None:
                     state.handle.flush()
 
     def close(self) -> None:
-        for state in self._partitions.values():
+        for state in self._snapshot_partition_states():
             with state.lock:
                 if state.handle is not None:
                     state.handle.close()
