@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "r2-json-exporter"
+version = "0.1.0"
+description = "Stream JSON objects from Cloudflare R2 and export flattened event data to partitioned CSV files."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "boto3>=1.39.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3.0",
+]
+train = [
+  "scikit-learn>=1.7,<1.9",
+]
+
+[project.scripts]
+r2-exporter = "r2_exporter.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
