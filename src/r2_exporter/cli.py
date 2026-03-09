@@ -131,6 +131,7 @@ def _build_parser() -> argparse.ArgumentParser:
     export_parser.add_argument("--region-name")
     export_parser.add_argument("--max-workers", type=int)
     export_parser.add_argument("--max-inflight", type=int)
+    export_parser.add_argument("--write-shards", type=int)
     export_parser.add_argument("--max-rows-per-file", type=int)
     export_parser.add_argument("--gzip-compresslevel", type=int)
     export_parser.add_argument("--connect-timeout-seconds", type=int)
@@ -186,6 +187,7 @@ def _build_config(args: argparse.Namespace) -> AppConfig:
         region_name=_env_or_arg(args, "region_name", "AWS_REGION") or "auto",
         max_workers=_optional_int(args, "max_workers", "R2_MAX_WORKERS", 16) or 16,
         max_inflight=_optional_int(args, "max_inflight", "R2_MAX_INFLIGHT", 64) or 64,
+        write_shards=max(1, _optional_int(args, "write_shards", "R2_WRITE_SHARDS", 1) or 1),
         max_rows_per_file=_optional_int(args, "max_rows_per_file", "R2_MAX_ROWS_PER_FILE", 250000) or 250000,
         gzip_compresslevel=_optional_int(args, "gzip_compresslevel", "R2_GZIP_COMPRESSLEVEL", 1) or 1,
         connect_timeout_seconds=_optional_int(args, "connect_timeout_seconds", "R2_CONNECT_TIMEOUT_SECONDS", 10) or 10,

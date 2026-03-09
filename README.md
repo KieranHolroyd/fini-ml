@@ -53,6 +53,8 @@ For a short bounded run, set `R2_MAX_RUNTIME_SECONDS=10` in `.env` or pass `--ma
 
 For higher throughput on large small-file exports, the defaults now favor speed: gzip compression runs at level `1`, and checkpoint writes are batched instead of committing on every object. You can tune these with `R2_GZIP_COMPRESSLEVEL`, `R2_CHECKPOINT_EVERY_OBJECTS`, and `R2_CHECKPOINT_EVERY_SECONDS`.
 
+If a small number of `serverId` partitions are especially hot, enable parallel write sharding with `R2_WRITE_SHARDS`. That lets multiple workers write different files under the same `serverId` directory concurrently instead of contending on a single gzip handle.
+
 ## Build Training Data
 
 After export, training data can be coalesced from partitioned gzip CSV files under paths like `/mnt/data2/fini-data/export/serverId=312/part-00001.csv.gz`.
@@ -119,6 +121,8 @@ output/
 ```
 
 The event name is preserved in the CSV row itself, while the filesystem partitioning is kept at the server level only.
+
+When write sharding is enabled, a single server directory can contain multiple shard files such as `part-00-00001.csv.gz` and `part-01-00001.csv.gz`.
 
 ### Resume Semantics
 

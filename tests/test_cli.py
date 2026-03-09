@@ -18,6 +18,7 @@ def test_build_config_reads_required_values_from_env_file(tmp_path: Path, monkey
                 f"R2_CHECKPOINT_DB={tmp_path / 'checkpoint.sqlite'}",
                 "R2_PREFIX=logs/",
                 "R2_MAX_WORKERS=3",
+                "R2_WRITE_SHARDS=4",
                 "R2_GZIP_COMPRESSLEVEL=1",
                 "R2_CHECKPOINT_EVERY_OBJECTS=250",
                 "R2_CHECKPOINT_EVERY_SECONDS=7",
@@ -35,6 +36,7 @@ def test_build_config_reads_required_values_from_env_file(tmp_path: Path, monkey
         "R2_CHECKPOINT_DB",
         "R2_PREFIX",
         "R2_MAX_WORKERS",
+        "R2_WRITE_SHARDS",
         "R2_GZIP_COMPRESSLEVEL",
         "R2_CHECKPOINT_EVERY_OBJECTS",
         "R2_CHECKPOINT_EVERY_SECONDS",
@@ -56,6 +58,7 @@ def test_build_config_reads_required_values_from_env_file(tmp_path: Path, monkey
         region_name=None,
         max_workers=None,
         max_inflight=None,
+        write_shards=None,
         max_rows_per_file=None,
         connect_timeout_seconds=None,
         read_timeout_seconds=None,
@@ -76,6 +79,7 @@ def test_build_config_reads_required_values_from_env_file(tmp_path: Path, monkey
     assert config.checkpoint_db == tmp_path / "checkpoint.sqlite"
     assert config.prefix == "logs/"
     assert config.max_workers == 3
+    assert config.write_shards == 4
     assert config.gzip_compresslevel == 1
     assert config.checkpoint_every_objects == 250
     assert config.checkpoint_every_seconds == 7
@@ -101,6 +105,7 @@ def test_build_config_prefers_cli_over_env(monkeypatch, tmp_path: Path) -> None:
         region_name=None,
         max_workers=9,
         max_inflight=None,
+        write_shards=None,
         max_rows_per_file=None,
         connect_timeout_seconds=None,
         read_timeout_seconds=None,

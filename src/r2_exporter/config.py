@@ -16,6 +16,7 @@ class AppConfig:
     region_name: str = "auto"
     max_workers: int = 16
     max_inflight: int = 64
+    write_shards: int = 1
     max_rows_per_file: int = 250000
     gzip_compresslevel: int = 1
     connect_timeout_seconds: int = 10

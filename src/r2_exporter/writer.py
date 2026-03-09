@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import hashlib
 import re
 import threading
 from dataclasses import dataclass
@@ -21,29 +22,49 @@ def sanitize_segment(value: str) -> str:
 @dataclass
 class _PartitionState:
     lock: threading.Lock
+    shard_index: int
     file_index: int = 0
     rows_in_current_file: int = 0
     handle: gzip.GzipFile | None = None
     writer: csv.DictWriter | None = None
 
 
+def stable_shard_index(source_key: str, shard_count: int) -> int:
+    if shard_count <= 1:
+        return 0
+    digest = hashlib.blake2b(source_key.encode("utf-8"), digest_size=2).digest()
+    return int.from_bytes(digest, byteorder="big") % shard_count
+
+
 class PartitionedCsvWriter:
-    def __init__(self, output_dir: Path, max_rows_per_file: int = 250000, gzip_compresslevel: int = 1) -> None:
+    def __init__(
+        self,
+        output_dir: Path,
+        write_shards: int = 1,
+        max_rows_per_file: int = 250000,
+        gzip_compresslevel: int = 1,
+    ) -> None:
         self._output_dir = output_dir
+        self._write_shards = max(1, write_shards)
         self._max_rows_per_file = max_rows_per_file
         self._gzip_compresslevel = gzip_compresslevel
-        self._partitions: dict[str, _PartitionState] = {}
+        self._partitions: dict[tuple[str, int], _PartitionState] = {}
         self._partitions_lock = threading.Lock()
 
     def _partition_dir(self, server_id: str) -> Path:
         return self._output_dir / f"serverId={sanitize_segment(server_id)}"
 
-    def _get_partition_state(self, server_id: str) -> _PartitionState:
-        key = server_id
+    def _part_file_name(self, state: _PartitionState) -> str:
+        if self._write_shards == 1:
+            return f"part-{state.file_index:05d}.csv.gz"
+        return f"part-{state.shard_index:02d}-{state.file_index:05d}.csv.gz"
+
+    def _get_partition_state(self, server_id: str, shard_index: int) -> _PartitionState:
+        key = (server_id, shard_index)
         with self._partitions_lock:
             state = self._partitions.get(key)
             if state is None:
-                state = _PartitionState(lock=threading.Lock())
+                state = _PartitionState(lock=threading.Lock(), shard_index=shard_index)
                 self._partitions[key] = state
             return state
 
@@ -58,7 +79,7 @@ class PartitionedCsvWriter:
         state.file_index += 1
         state.rows_in_current_file = 0
         partition_dir.mkdir(parents=True, exist_ok=True)
-        file_path = partition_dir / f"part-{state.file_index:05d}.csv.gz"
+        file_path = partition_dir / self._part_file_name(state)
         handle = gzip.open(file_path, mode="at", encoding="utf-8", newline="", compresslevel=self._gzip_compresslevel)
         writer = csv.DictWriter(handle, fieldnames=CSV_COLUMNS)
         writer.writeheader()
@@ -69,12 +90,13 @@ class PartitionedCsvWriter:
         if not rows:
             return
 
-        grouped: dict[str, list[dict[str, str]]] = {}
+        grouped: dict[tuple[str, int], list[dict[str, str]]] = {}
         for row in rows:
-            grouped.setdefault(row["server_id"], []).append(row)
+            shard_index = stable_shard_index(row.get("source_key", ""), self._write_shards)
+            grouped.setdefault((row["server_id"], shard_index), []).append(row)
 
-        for server_id, partition_rows in grouped.items():
-            state = self._get_partition_state(server_id)
+        for (server_id, shard_index), partition_rows in grouped.items():
+            state = self._get_partition_state(server_id, shard_index)
             partition_dir = self._partition_dir(server_id)
             with state.lock:
                 row_index = 0

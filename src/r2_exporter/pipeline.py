@@ -30,6 +30,7 @@ class ExportPipeline:
         self._checkpoint_store = checkpoint_store or CheckpointStore(config.checkpoint_db)
         self._writer = writer or PartitionedCsvWriter(
             config.output_dir,
+            write_shards=config.write_shards,
             max_rows_per_file=config.max_rows_per_file,
             gzip_compresslevel=config.gzip_compresslevel,
         )
