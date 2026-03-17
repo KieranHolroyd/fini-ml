@@ -116,6 +116,7 @@ fini-ml train \
 ```
 
 Key flags:
+
 - `--events-input-path` / `--events-input-dir` — unlabeled event data (required)
 - `--labeled-input-path` / `--labeled-input-dir` — labeled suspicious events (optional; enables supervised training)
 - `--model` — backend: `catboost` (default), `xgboost`, `random_forest`, `hist_gradient_boosting`, `logistic_regression`
@@ -201,6 +202,7 @@ Run the HTTP server:
 ```
 
 Endpoints:
+
 - `GET /health`
 - `POST /score-json`
 - `POST /score-json-batch`
@@ -224,6 +226,7 @@ go build ./cmd/transform
 ```
 
 Flags:
+
 - `--input-dir` — directory containing `part-*.csv.gz` files (required)
 - `--output-path` — output `.csv` or `.csv.gz` path (required)
 - `--workers` — parallel file workers (default: CPU count)
@@ -250,6 +253,7 @@ go build ./cmd/sample
 ```
 
 Flags:
+
 - `--input-dir` — root directory containing `part-*.csv.gz` files (default: `/mnt/data2/fini-data/export`)
 - `--output` — output CSV path (default: `data/training/events.csv`)
 - `--sample` — number of rows to sample (default: 12000000)
@@ -302,4 +306,3 @@ After `transform`: adds `source_file` and `source_row_number`.
 ```bash
 pytest
 ```
-
