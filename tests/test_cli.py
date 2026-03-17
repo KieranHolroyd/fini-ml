@@ -4,7 +4,8 @@ import os
 from argparse import Namespace
 from pathlib import Path
 
-from r2_exporter.cli import _build_config, _build_train_config, _build_training_config, _load_env_file
+import fini_ml.cli as cli
+from fini_ml.cli import _build_export_config, _build_dataset_config, _build_training_config, _load_env_file
 
 
 def test_build_config_reads_required_values_from_env_file(tmp_path: Path, monkeypatch) -> None:
@@ -71,7 +72,7 @@ def test_build_config_reads_required_values_from_env_file(tmp_path: Path, monkey
         log_level=None,
     )
 
-    config = _build_config(args)
+    config = _build_export_config(args)
 
     assert config.bucket == "test-bucket"
     assert config.endpoint_url == "https://example.r2.cloudflarestorage.com"
@@ -118,7 +119,7 @@ def test_build_config_prefers_cli_over_env(monkeypatch, tmp_path: Path) -> None:
         log_level=None,
     )
 
-    config = _build_config(args)
+    config = _build_export_config(args)
 
     assert config.bucket == "cli-bucket"
     assert config.endpoint_url == "https://cli.example"
@@ -154,7 +155,7 @@ def test_build_training_config_reads_defaults_from_env(monkeypatch, tmp_path: Pa
         log_level=None,
     )
 
-    config = _build_training_config(args)
+    config = _build_dataset_config(args)
 
     assert config.input_dir == tmp_path / "export"
     assert config.output_path == tmp_path / "training.csv.gz"
@@ -165,8 +166,14 @@ def test_build_training_config_reads_defaults_from_env(monkeypatch, tmp_path: Pa
 
 
 def test_build_train_config_reads_defaults_from_env(monkeypatch, tmp_path: Path) -> None:
+    # Provide the labeled-events default file so the auto-detection path resolves it.
+    labeled_path = tmp_path / "data" / "suspicious-events" / "events.csv"
+    labeled_path.parent.mkdir(parents=True)
+    labeled_path.write_text("server_id,event_name\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "DEFAULT_TRAIN_LABELED_INPUT_PATH", labeled_path)
+
     for key in [
-        "R2_TRAIN_MIXED_INPUT_PATH",
+        "R2_TRAIN_EVENTS_PATH",
         "R2_TRAIN_OUTPUT_DIR",
         "R2_TRAIN_WINDOW_SECONDS",
         "R2_TRAIN_VALIDATION_FRACTION",
@@ -178,7 +185,7 @@ def test_build_train_config_reads_defaults_from_env(monkeypatch, tmp_path: Path)
     ]:
         monkeypatch.delenv(key, raising=False)
 
-    monkeypatch.setenv("R2_TRAIN_MIXED_INPUT_PATH", str(tmp_path / "mixed.csv.gz"))
+    monkeypatch.setenv("R2_TRAIN_EVENTS_PATH", str(tmp_path / "mixed.csv.gz"))
     monkeypatch.setenv("R2_TRAIN_OUTPUT_DIR", str(tmp_path / "runs"))
     monkeypatch.setenv("R2_TRAIN_WINDOW_SECONDS", "600")
     monkeypatch.setenv("R2_TRAIN_VALIDATION_FRACTION", "0.2")
@@ -189,28 +196,332 @@ def test_build_train_config_reads_defaults_from_env(monkeypatch, tmp_path: Path)
     monkeypatch.setenv("R2_TRAIN_OVERWRITE", "true")
 
     args = Namespace(
-        mixed_input_path=None,
-        suspicious_input_path=None,
+        events_input_path=None,
+        events_input_dir=None,
+        labeled_input_path=None,
+        labeled_input_dir=None,
         output_dir=None,
         window_seconds=None,
         validation_fraction=None,
         test_fraction=None,
+        min_validation_positives=None,
+        min_test_positives=None,
         target_precision=None,
+        target_recall_floor=None,
         anomaly_fraction=None,
+        sample_max_uncompressed_gb=None,
+        max_unlabeled_ratio=None,
+        model=None,
+        holdout_mode=None,
+        no_name_features=None,
+        no_standard_meta_features=None,
+        no_identity_features=False,
+        strip_eventai_debug_features=None,
+        cat_feature_dropout=None,
         random_seed=None,
         overwrite=False,
         log_level=None,
     )
 
-    config = _build_train_config(args)
+    config = _build_training_config(args)
 
-    assert config.mixed_input_path == tmp_path / "mixed.csv.gz"
-    assert config.suspicious_input_path is None
+    assert config.events_input_path == tmp_path / "mixed.csv.gz"
+    assert config.labeled_input_path == labeled_path
     assert config.output_dir == tmp_path / "runs"
     assert config.window_seconds == 600
     assert config.validation_fraction == 0.2
     assert config.test_fraction == 0.1
+    assert config.min_validation_positives == 100
+    assert config.min_test_positives == 100
     assert config.target_precision == 0.98
     assert config.anomaly_fraction == 0.02
+    assert config.holdout_mode == "group_time"
+    assert config.no_name_features is True
+    assert config.no_standard_meta_features is True
+    assert config.strip_eventai_debug_features is True
     assert config.random_seed == 11
     assert config.overwrite is True
+
+
+def test_build_train_config_supports_direct_partition_sampling(monkeypatch, tmp_path: Path) -> None:
+    for key in [
+        "R2_TRAIN_EVENTS_PATH",
+        "R2_TRAIN_EVENTS_DIR",
+        "R2_TRAIN_LABELED_DIR",
+        "R2_TRAIN_OUTPUT_DIR",
+        "R2_TRAIN_SAMPLE_MAX_UNCOMPRESSED_GB",
+    ]:
+        monkeypatch.delenv(key, raising=False)
+
+    monkeypatch.setenv("R2_TRAIN_EVENTS_DIR", str(tmp_path / "export"))
+    monkeypatch.setenv("R2_TRAIN_OUTPUT_DIR", str(tmp_path / "runs"))
+    monkeypatch.setenv("R2_TRAIN_SAMPLE_MAX_UNCOMPRESSED_GB", "0.25")
+
+    args = Namespace(
+        events_input_path=None,
+        events_input_dir=None,
+        labeled_input_path=None,
+        labeled_input_dir=None,
+        output_dir=None,
+        window_seconds=None,
+        validation_fraction=None,
+        test_fraction=None,
+        min_validation_positives=None,
+        min_test_positives=None,
+        target_precision=None,
+        target_recall_floor=None,
+        anomaly_fraction=None,
+        sample_max_uncompressed_gb=None,
+        max_unlabeled_ratio=None,
+        model=None,
+        holdout_mode=None,
+        no_name_features=None,
+        no_standard_meta_features=None,
+        no_identity_features=False,
+        strip_eventai_debug_features=None,
+        cat_feature_dropout=None,
+        random_seed=None,
+        overwrite=False,
+        log_level=None,
+    )
+
+    config = _build_training_config(args)
+
+    assert config.events_input_path is None
+    assert config.events_input_dir == tmp_path / "export"
+    assert config.labeled_input_dir is None
+    assert config.sample_max_uncompressed_bytes == int(0.25 * 1024 * 1024 * 1024)
+    assert config.min_validation_positives == 100
+    assert config.min_test_positives == 100
+    assert config.holdout_mode == "group_time"
+    assert config.no_name_features is True
+    assert config.no_standard_meta_features is True
+    assert config.strip_eventai_debug_features is True
+
+
+def test_build_train_config_uses_repo_and_export_defaults(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    for key in [
+        "R2_TRAIN_EVENTS_PATH",
+        "R2_TRAIN_EVENTS_DIR",
+        "R2_TRAIN_LABELED_PATH",
+        "R2_TRAIN_LABELED_DIR",
+        "R2_TRAIN_OUTPUT_DIR",
+        "R2_TRAIN_SAMPLE_MAX_UNCOMPRESSED_GB",
+    ]:
+        monkeypatch.delenv(key, raising=False)
+
+    default_export_dir = tmp_path / "export"
+    default_export_dir.mkdir()
+    suspicious_events_path = tmp_path / "suspicious_events" / "events.csv"
+    suspicious_events_path.parent.mkdir()
+    suspicious_events_path.write_text("server_id,event_name\n", encoding="utf-8")
+
+    monkeypatch.setattr(cli, "DEFAULT_TRAIN_EVENTS_INPUT_DIR", default_export_dir)
+    monkeypatch.setattr(cli, "DEFAULT_TRAIN_LABELED_INPUT_PATH", Path("suspicious_events/events.csv"))
+    monkeypatch.setenv("R2_TRAIN_OUTPUT_DIR", str(tmp_path / "runs"))
+
+    args = Namespace(
+        events_input_path=None,
+        events_input_dir=None,
+        labeled_input_path=None,
+        labeled_input_dir=None,
+        output_dir=None,
+        window_seconds=None,
+        validation_fraction=None,
+        test_fraction=None,
+        min_validation_positives=None,
+        min_test_positives=None,
+        target_precision=None,
+        target_recall_floor=None,
+        anomaly_fraction=None,
+        sample_max_uncompressed_gb=None,
+        max_unlabeled_ratio=None,
+        model=None,
+        holdout_mode=None,
+        no_name_features=None,
+        no_standard_meta_features=None,
+        no_identity_features=False,
+        strip_eventai_debug_features=None,
+        cat_feature_dropout=None,
+        random_seed=None,
+        overwrite=False,
+        log_level=None,
+    )
+
+    config = _build_training_config(args)
+
+    assert config.events_input_dir == default_export_dir
+    assert config.labeled_input_path == Path("suspicious_events/events.csv")
+    assert config.sample_max_uncompressed_bytes is None
+    assert config.min_validation_positives == 100
+    assert config.min_test_positives == 100
+    assert config.holdout_mode == "group_time"
+    assert config.no_name_features is True
+    assert config.no_standard_meta_features is True
+    assert config.strip_eventai_debug_features is True
+
+
+def test_build_train_config_allows_explicit_opt_in_for_name_features(monkeypatch, tmp_path: Path) -> None:
+    labeled_path = tmp_path / "data" / "suspicious-events" / "events.csv"
+    labeled_path.parent.mkdir(parents=True)
+    labeled_path.write_text("server_id,event_name\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "DEFAULT_TRAIN_LABELED_INPUT_PATH", labeled_path)
+    monkeypatch.setenv("R2_TRAIN_EVENTS_PATH", str(tmp_path / "mixed.csv.gz"))
+    monkeypatch.setenv("R2_TRAIN_OUTPUT_DIR", str(tmp_path / "runs"))
+
+    args = Namespace(
+        events_input_path=None,
+        events_input_dir=None,
+        labeled_input_path=None,
+        labeled_input_dir=None,
+        output_dir=None,
+        window_seconds=None,
+        validation_fraction=None,
+        test_fraction=None,
+        min_validation_positives=None,
+        min_test_positives=None,
+        target_precision=None,
+        target_recall_floor=None,
+        anomaly_fraction=None,
+        sample_max_uncompressed_gb=None,
+        max_unlabeled_ratio=None,
+        model=None,
+        holdout_mode=None,
+        no_name_features=False,
+        no_standard_meta_features=None,
+        no_identity_features=False,
+        strip_eventai_debug_features=None,
+        cat_feature_dropout=None,
+        random_seed=None,
+        overwrite=False,
+        log_level=None,
+    )
+
+    config = _build_training_config(args)
+
+    assert config.no_name_features is False
+
+
+def test_build_train_config_allows_explicit_holdout_mode(monkeypatch, tmp_path: Path) -> None:
+    labeled_path = tmp_path / "data" / "suspicious-events" / "events.csv"
+    labeled_path.parent.mkdir(parents=True)
+    labeled_path.write_text("server_id,event_name\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "DEFAULT_TRAIN_LABELED_INPUT_PATH", labeled_path)
+    monkeypatch.setenv("R2_TRAIN_EVENTS_PATH", str(tmp_path / "mixed.csv.gz"))
+    monkeypatch.setenv("R2_TRAIN_OUTPUT_DIR", str(tmp_path / "runs"))
+
+    args = Namespace(
+        events_input_path=None,
+        events_input_dir=None,
+        labeled_input_path=None,
+        labeled_input_dir=None,
+        output_dir=None,
+        window_seconds=None,
+        validation_fraction=None,
+        test_fraction=None,
+        min_validation_positives=None,
+        min_test_positives=None,
+        target_precision=None,
+        target_recall_floor=None,
+        anomaly_fraction=None,
+        sample_max_uncompressed_gb=None,
+        max_unlabeled_ratio=None,
+        model=None,
+        holdout_mode="event_family_time",
+        no_name_features=None,
+        no_standard_meta_features=None,
+        no_identity_features=False,
+        strip_eventai_debug_features=None,
+        cat_feature_dropout=None,
+        random_seed=None,
+        overwrite=False,
+        log_level=None,
+    )
+
+    config = _build_training_config(args)
+
+    assert config.holdout_mode == "event_family_time"
+
+
+def test_build_train_config_allows_explicit_min_positive_constraints(monkeypatch, tmp_path: Path) -> None:
+    labeled_path = tmp_path / "data" / "suspicious-events" / "events.csv"
+    labeled_path.parent.mkdir(parents=True)
+    labeled_path.write_text("server_id,event_name\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "DEFAULT_TRAIN_LABELED_INPUT_PATH", labeled_path)
+    monkeypatch.setenv("R2_TRAIN_EVENTS_PATH", str(tmp_path / "mixed.csv.gz"))
+    monkeypatch.setenv("R2_TRAIN_OUTPUT_DIR", str(tmp_path / "runs"))
+
+    args = Namespace(
+        events_input_path=None,
+        events_input_dir=None,
+        labeled_input_path=None,
+        labeled_input_dir=None,
+        output_dir=None,
+        window_seconds=None,
+        validation_fraction=None,
+        test_fraction=None,
+        min_validation_positives=250,
+        min_test_positives=175,
+        target_precision=None,
+        target_recall_floor=None,
+        anomaly_fraction=None,
+        sample_max_uncompressed_gb=None,
+        max_unlabeled_ratio=None,
+        model=None,
+        holdout_mode=None,
+        no_name_features=None,
+        no_standard_meta_features=None,
+        no_identity_features=False,
+        strip_eventai_debug_features=None,
+        cat_feature_dropout=None,
+        random_seed=None,
+        overwrite=False,
+        log_level=None,
+    )
+
+    config = _build_training_config(args)
+
+    assert config.min_validation_positives == 250
+    assert config.min_test_positives == 175
+
+
+def test_build_train_config_allows_explicit_opt_in_for_standard_meta_features(monkeypatch, tmp_path: Path) -> None:
+    labeled_path = tmp_path / "data" / "suspicious-events" / "events.csv"
+    labeled_path.parent.mkdir(parents=True)
+    labeled_path.write_text("server_id,event_name\n", encoding="utf-8")
+    monkeypatch.setattr(cli, "DEFAULT_TRAIN_LABELED_INPUT_PATH", labeled_path)
+    monkeypatch.setenv("R2_TRAIN_EVENTS_PATH", str(tmp_path / "mixed.csv.gz"))
+    monkeypatch.setenv("R2_TRAIN_OUTPUT_DIR", str(tmp_path / "runs"))
+
+    args = Namespace(
+        events_input_path=None,
+        events_input_dir=None,
+        labeled_input_path=None,
+        labeled_input_dir=None,
+        output_dir=None,
+        window_seconds=None,
+        validation_fraction=None,
+        test_fraction=None,
+        min_validation_positives=None,
+        min_test_positives=None,
+        target_precision=None,
+        target_recall_floor=None,
+        anomaly_fraction=None,
+        sample_max_uncompressed_gb=None,
+        max_unlabeled_ratio=None,
+        model=None,
+        holdout_mode=None,
+        no_name_features=None,
+        no_standard_meta_features=False,
+        no_identity_features=False,
+        strip_eventai_debug_features=None,
+        cat_feature_dropout=None,
+        random_seed=None,
+        overwrite=False,
+        log_level=None,
+    )
+
+    config = _build_training_config(args)
+
+    assert config.no_standard_meta_features is False

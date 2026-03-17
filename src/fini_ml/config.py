@@ -5,7 +5,7 @@ from pathlib import Path
 
 
 @dataclass(frozen=True)
-class AppConfig:
+class ExportConfig:
     bucket: str
     endpoint_url: str
     output_dir: Path
@@ -30,7 +30,7 @@ class AppConfig:
 
 
 @dataclass(frozen=True)
-class TrainingBuildConfig:
+class BuildDatasetConfig:
     input_dir: Path
     output_path: Path
     manifest_path: Path
@@ -41,13 +41,28 @@ class TrainingBuildConfig:
 
 @dataclass(frozen=True)
 class TrainingConfig:
-    mixed_input_path: Path
+    events_input_path: Path | None
     output_dir: Path
-    suspicious_input_path: Path | None = None
+    events_input_dir: Path | None = None
+    labeled_input_path: Path | None = None
+    labeled_input_dir: Path | None = None
     window_seconds: int = 300
     validation_fraction: float = 0.15
     test_fraction: float = 0.15
+    min_validation_positives: int = 100
+    min_test_positives: int = 100
     target_precision: float = 0.95
+    target_recall_floor: float = 0.1
     anomaly_fraction: float = 0.01
+    sample_max_uncompressed_bytes: int | None = None
+    max_unlabeled_ratio: int | None = None
+    max_unlabeled_rows: int | None = None
+    model: str = "catboost"
+    holdout_mode: str = "group_time"
+    no_name_features: bool = True
+    no_standard_meta_features: bool = True
+    no_identity_features: bool = False
+    strip_eventai_debug_features: bool = True
+    cat_feature_dropout: float = 0.3
     random_seed: int = 42
     overwrite: bool = False

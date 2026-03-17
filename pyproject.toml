@@ -3,19 +3,20 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "r2-json-exporter"
+name = "fini-ml"
 version = "0.1.0"
-description = "Stream JSON objects from Cloudflare R2 and export flattened event data to partitioned CSV files."
+description = "ML pipeline for detecting suspicious events in game server logs — export from R2, train models, and score events."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["boto3>=1.39.0"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.3.0"]
-train = ["scikit-learn>=1.7,<1.9"]
+train = ["catboost>=1.2,<2", "scikit-learn>=1.7,<1.9", "xgboost>=2.0,<3"]
+bundle = ["pyinstaller>=6.11,<7"]
 
 [project.scripts]
-r2-exporter = "r2_exporter.cli:main"
+fini-ml = "fini_ml.cli:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }

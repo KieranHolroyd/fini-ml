@@ -3,7 +3,7 @@ import gzip
 import threading
 from pathlib import Path
 
-from r2_exporter.writer import PartitionedCsvWriter, stable_shard_index
+from fini_ml.writer import PartitionedCsvWriter, stable_shard_index
 
 
 def test_writer_creates_partitioned_gzip_csv(tmp_path: Path) -> None:

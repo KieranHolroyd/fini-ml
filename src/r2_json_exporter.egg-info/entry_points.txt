@@ -1,2 +1,0 @@
-[console_scripts]
-r2-exporter = r2_exporter.cli:main

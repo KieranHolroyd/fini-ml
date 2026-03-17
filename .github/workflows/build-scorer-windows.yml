@@ -1,0 +1,38 @@
+name: Build Scorer Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      scorer_backend:
+        description: Build mode for the scorer bundle (sklearn or full)
+        required: false
+        default: sklearn
+
+jobs:
+  build-windows-scorer:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Create venv
+        shell: pwsh
+        run: python -m venv .venv
+
+      - name: Build scorer executable
+        shell: pwsh
+        env:
+          SCORER_BACKEND: ${{ inputs.scorer_backend }}
+        run: .\build-scorer.ps1
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fini-ml-scorer-windows
+          path: dist/fini-ml-scorer.exe

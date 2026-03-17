@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from r2_exporter.checkpoint import CheckpointState, CheckpointStore
+from fini_ml.checkpoint import CheckpointState, CheckpointStore
 
 
 def test_checkpoint_round_trip(tmp_path: Path) -> None:

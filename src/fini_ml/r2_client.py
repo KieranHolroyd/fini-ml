@@ -5,12 +5,12 @@ from typing import Iterator
 import boto3
 from botocore.config import Config
 
-from .config import AppConfig
+from .config import ExportConfig
 from .models import ObjectInfo
 
 
 class R2Client:
-    def __init__(self, config: AppConfig) -> None:
+    def __init__(self, config: ExportConfig) -> None:
         self._bucket = config.bucket
         client_config = Config(
             retries={"max_attempts": config.retry_attempts, "mode": "standard"},

@@ -2,11 +2,11 @@ import time
 import json
 from pathlib import Path
 
-from r2_exporter.checkpoint import CheckpointStore
-from r2_exporter.config import AppConfig
-from r2_exporter.models import ObjectInfo
-from r2_exporter.pipeline import ExportPipeline
-from r2_exporter.writer import PartitionedCsvWriter
+from fini_ml.checkpoint import CheckpointStore
+from fini_ml.config import ExportConfig
+from fini_ml.models import ObjectInfo
+from fini_ml.pipeline import ExportPipeline
+from fini_ml.writer import PartitionedCsvWriter
 
 
 class FakeClient:
@@ -68,7 +68,7 @@ def test_pipeline_exports_rows_and_updates_checkpoint(tmp_path: Path) -> None:
         },
     }
 
-    config = AppConfig(
+    config = ExportConfig(
         bucket="bucket",
         endpoint_url="https://example.invalid",
         output_dir=tmp_path / "output",
@@ -120,7 +120,7 @@ def test_pipeline_stops_scheduling_when_runtime_limit_is_reached(tmp_path: Path)
         for index in range(50)
     }
 
-    config = AppConfig(
+    config = ExportConfig(
         bucket="bucket",
         endpoint_url="https://example.invalid",
         output_dir=tmp_path / "output",

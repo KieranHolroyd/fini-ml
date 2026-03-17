@@ -4,7 +4,7 @@ import gzip
 import json
 from pathlib import Path
 
-from r2_exporter.training_data import TrainingDataConfig, TrainingDatasetBuilder, discover_partition_files
+from fini_ml.training_data import TrainingDataConfig, TrainingDatasetBuilder, discover_partition_files
 
 
 def _write_partition(path: Path, rows: list[str]) -> None:

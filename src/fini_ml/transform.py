@@ -101,7 +101,7 @@ def build_rows(document: dict[str, Any], source_key: str) -> list[dict[str, str]
                     "meta_weapons_json": _json_dumps(meta.get("weapons", [])),
                     "meta_shots_json": _json_dumps(meta.get("shots", [])),
                     "meta_extra_json": _json_dumps(extra_meta),
-                    "source_key": source_key,
+                    "source_key": str(record.get("sourceKey") or source_key),
                 }
             )
 

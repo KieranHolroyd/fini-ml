@@ -7,7 +7,7 @@ from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from .checkpoint import CheckpointState, CheckpointStore
-from .config import AppConfig
+from .config import ExportConfig
 from .models import ExportResult, ExportStats, ObjectInfo
 from .r2_client import R2Client
 from .transform import build_rows
@@ -20,7 +20,7 @@ LOGGER = logging.getLogger(__name__)
 class ExportPipeline:
     def __init__(
         self,
-        config: AppConfig,
+        config: ExportConfig,
         client: R2Client | None = None,
         checkpoint_store: CheckpointStore | None = None,
         writer: PartitionedCsvWriter | None = None,
